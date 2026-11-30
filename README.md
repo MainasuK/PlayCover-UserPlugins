@@ -1,49 +1,53 @@
 # PlayCover User Plugins
 
-供 PlayCover / PlayTools 加载的游戏用户插件，源码按游戏放在 `games/` 下。每个插件独立构建为 `.dylib`，通过对应游戏的设置添加。
+[English](README.md) | [简体中文](README_CN.md)
 
-## 插件目录
+Game-specific user plugins for PlayCover / PlayTools. Each plugin builds into a standalone `.dylib` and loads through the corresponding game's custom plugin settings.
 
-| 游戏 | 源码 | 适用 Bundle ID | 功能 |
-| --- | --- | --- | --- |
-| 云·星穹铁道（国服） | [cloud-star-rail](games/cloud-star-rail/) | `com.miHoYo.cloudgames.hkrpg` | 保留 Catalyst 平台身份，修复特定环境下启动请求被拒绝的问题；让游戏内容避让窗口标题栏。 |
+## Plugins
 
-### 云·星穹铁道
+| Game | Bundle ID | Features | Source | Download |
+| --- | --- | --- | --- | --- |
+| Honkai: Star Rail · Cloud (China) | `com.miHoYo.cloudgames.hkrpg` | Catalyst platform identity fix and title bar avoidance | [Source](games/cloud-star-rail/) | [v1.0.0 release](https://github.com/MainasuK/PlayCover-UserPlugins/releases/tag/v1.0.0) — `CloudStarRail.dylib` |
+| Genshin Impact · Cloud (China) | `com.miHoYo.cloudgames.ys` | Launch parameter compatibility, title bar avoidance, and touch assertion fix | [Source](games/cloud-genshin-impact-cn/) | [v1.0.0 release](https://github.com/MainasuK/PlayCover-UserPlugins/releases/tag/v1.0.0) — `CloudGenshinImpactCN.dylib` |
+| Genshin Impact · Cloud (Global) | `com.hoyoverse.cloudgames.GenshinImpact` | Launch parameter compatibility, title bar avoidance, touch assertion fix, and gray video correction | [Source](games/cloud-genshin-impact/) | [v1.0.0 release](https://github.com/MainasuK/PlayCover-UserPlugins/releases/tag/v1.0.0) — `CloudGenshinImpact.dylib` |
 
-- **平台身份修复**：仅在目标应用以 Mac Catalyst 运行时，将当前 `NSProcessInfo` 实例所属类的 `isiOSAppOnMac` 返回值设为 `NO`，避免云游戏客户端误选平台类型。
-- **标题栏避让**：窗口激活时，取消 AppKit 的 `fullSizeContentView` 标记，让标题栏与游戏内容分开布局。此插件适用于希望保留标题栏的窗口模式。
-- **分辨率**：插件不读写 PlayCover 的分辨率配置。分辨率、画面比例和键鼠映射仍由 PlayCover 游戏设置管理。
-- **验证范围**：在 MacBook Neo 上，配合 PlayCover 随附的 PlayTools 与云·星穹铁道 4.7.0 完成了启动和标题栏布局测试；未验证其他客户端版本。
+## Installation
 
-## 构建与安装
+Requires an Apple Silicon Mac and a PlayTools version that supports user plugins.
 
-需要 Apple Silicon Mac 和完整 Xcode（含 macOS SDK）。
+1. Download the matching `.dylib` from the release page in the table.
+2. Fully quit the game.
+3. In PlayCover, open the game's **Settings → Miscellaneous → Custom Plugins → Add**, then select the file. Some versions display `settings.customPlugins.add` as the button label.
+4. Launch the game.
+
+To update, quit the game and replace the plugin at its existing path. If your PlayCover version copies plugins into a managed directory, replace that copy or add the updated file again. To remove a plugin, delete its entry from the same settings panel and restart the game.
+
+Plugins execute code inside the game process. Review their source and origin before loading them.
+
+## Behavior and validation
+
+- **Platform identity** — Only in the matching Mac Catalyst app, override `isiOSAppOnMac` on the concrete class of the current `NSProcessInfo` instance to return `NO`.
+- **Title bar avoidance** — Clear AppKit's `fullSizeContentView` window style when a window becomes key, keeping game content below the title bar.
+- **Genshin touch compatibility** — Ignore empty touch collections and use the SDK's existing `allowMismatch` path to handle unmatched Catalyst touch events that otherwise trigger an assertion.
+- **Global Genshin video** — Replace the direct Metal rendering pipeline with standard BT.709 video-range NV12 conversion. This restored gray video on the tested Apple A18 Pro. Validation covers the direct rendering path with super resolution disabled.
+
+China Genshin and China Star Rail were confirmed working by the user. Star Rail 4.7.0 was tested on a MacBook Neo with PlayCover's bundled PlayTools. Global Genshin 7.2.0 entered a session, and its color correction was confirmed through a live LLDB injection and by the user. Automatic loading of the integrated color correction after a restart remains unverified. Other client versions and devices remain unverified.
+
+Resolution, aspect ratio, and key mappings are managed through PlayCover's game settings.
+
+## Build
+
+Requires full Xcode with the macOS SDK.
 
 ```sh
 ./games/cloud-star-rail/build.sh
+./games/cloud-genshin-impact-cn/build.sh
+./games/cloud-genshin-impact/build.sh
 ```
 
-输出：`games/cloud-star-rail/build/CloudStarRail.dylib`（arm64，Mac Catalyst，临时签名）。
+Each script writes its arm64 Mac Catalyst `.dylib` to the game's `build/` directory and applies an ad hoc signature. Output names match the download table and remain stable between builds.
 
-1. 完全退出游戏。
-2. 在 PlayCover 中打开该游戏的设置 → **杂项** → **自定义插件** → **添加**，选择构建出的 `.dylib`。部分版本的按钮可能显示为 `settings.customPlugins.add`。
-3. 重新启动游戏。
+## License and credits
 
-需要支持用户插件加载的 PlayTools。继续使用 PlayCover 随附的 PlayTools 即可，无需替换为本仓库的定制版本。若之前手动注入过其他 PlayTools，请先清理重复引用，避免同时加载多份。
-
-移除时，在同一设置区域删除插件并重启游戏。用户插件会在游戏进程内执行代码，请确认源码和来源可信。
-
-## 目录约定
-
-```text
-games/
-  cloud-star-rail/
-    CloudStarRail.m
-    build.sh
-```
-
-新增插件使用独立的游戏目录，并在上方目录表中补充适用 Bundle ID、功能和验证范围。
-
-## 许可证与致谢
-
-采用 [GNU AGPL v3](LICENSE)。平台身份修复从 PlayTools 中的云星铁补丁提取；感谢 [PlayCover](https://github.com/PlayCover/PlayCover) 和 [PlayTools](https://github.com/PlayCover/PlayTools) 项目。
+Licensed under [GNU AGPL v3](LICENSE). The platform identity fix was extracted from the Cloud Star Rail patch in PlayTools. Thanks to [PlayCover](https://github.com/PlayCover/PlayCover) and [PlayTools](https://github.com/PlayCover/PlayTools).
